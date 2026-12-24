@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10243a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mi Presión">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Mi bitácora de presión</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172536;background:#f2f5f8}
+*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);max-width:720px;margin-inline:auto}
+header{background:#10243a;color:white;padding:22px 18px;border-radius:0 0 20px 20px;margin:0 -14px 16px}
+h1{font-size:24px;margin:0 0 5px}header p{margin:0;color:#cbd8e5;font-size:14px}
+.card{background:white;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 2px 12px #12263a0d}
+h2{font-size:18px;margin:0 0 13px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:13px;color:#526274;margin-bottom:5px}
+input,select,button{font:inherit}input,select{width:100%;padding:12px;border:1px solid #d5dee7;border-radius:10px;background:#fff;color:#172536}
+.full{grid-column:1/-1}button{border:0;border-radius:11px;padding:13px 15px;font-weight:650;cursor:pointer}
+.primary{background:#1769aa;color:white;width:100%;margin-top:12px}.secondary{background:#eaf1f7;color:#174b73}.danger{background:#fff0ef;color:#a3312a}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button{flex:1}
+.monthbar{display:flex;align-items:center;gap:8px}.monthbar input{flex:1}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.metric{background:#f1f6fa;padding:11px;border-radius:12px;text-align:center}.metric strong{display:block;font-size:20px}.metric span{font-size:11px;color:#617184}
+.entry{border:1px solid #e1e8ef;border-radius:12px;padding:12px;margin:8px 0}.entrytop{display:flex;justify-content:space-between;gap:8px;font-weight:650}.muted{font-size:12px;color:#68788a;margin-top:4px}.reading{font-size:19px;font-weight:750;margin-top:8px}.tag{font-size:11px;padding:4px 8px;border-radius:20px;background:#eaf1f7;color:#245477}
+.empty{color:#6b7b8c;text-align:center;padding:18px 5px}.note{font-size:12px;line-height:1.45;color:#647487}
+@media(max-width:380px){.grid{grid-template-columns:1fr}.full{grid-column:auto}}
+</style>
+</head>
+<body>
+<header><h1>Mi bitácora de presión</h1><p>Registro mensual · mañana y noche</p></header>
+<section class="card">
+<h2>Registrar medición</h2>
+<div class="grid">
+<div><label for="date">Fecha</label><input id="date" type="date"></div>
+<div><label for="time">Hora</label><input id="time" type="time"></div>
+<div><label for="period">Momento</label><select id="period"><option>Mañana</option><option>Noche</option><option>Otro</option></select></div>
+<div><label for="sys">Sistólica (alta)</label><input id="sys" type="number" inputmode="numeric" min="50" max="300" placeholder="Ej. 120"></div>
+<div><label for="dia">Diastólica (baja)</label><input id="dia" type="number" inputmode="numeric" min="30" max="200" placeholder="Ej. 80"></div>
+<div><label for="pulse">Pulso (opcional)</label><input id="pulse" type="number" inputmode="numeric" min="25" max="250" placeholder="lat/min"></div>
+<div class="full"><label for="notes">Notas (opcional)</label><input id="notes" type="text" placeholder="Cómo te sentías, medicamento, etc."></div>
+</div>
+<button class="primary" id="save">Guardar medición</button>
+<p class="note">Siéntate y descansa 5 minutos antes de medir. Haz dos lecturas separadas por 1 minuto y registra ambas por separado si así te lo indicó tu profesional de salud.</p>
+</section>
+<section class="card">
+<h2>Resumen del mes</h2>
+<div class="monthbar"><button class="secondary" id="prev" aria-label="Mes anterior">‹</button><input id="month" type="month"><button class="secondary" id="next" aria-label="Mes siguiente">›</button></div>
+<div class="summary" style="margin-top:12px">
+<div class="metric"><strong id="count">0</strong><span>Mediciones</span></div>
+<div class="metric"><strong id="avg">—</strong><span>Promedio</span></div>
+<div class="metric"><strong id="days">0</strong><span>Días registrados</span></div>
+</div>
+<div id="entries"></div>
+<div class="actions"><button class="secondary" id="csv">Exportar CSV</button><button class="secondary" id="print">Imprimir</button></div>
+</section>
+<section class="card">
+<h2>Importante</h2>
+<p class="note">Esta bitácora sirve para llevar un registro; no diagnostica ni sustituye indicaciones médicas. Si una lectura es mayor de 180 sistólica o 120 diastólica, espera al menos 1 minuto y vuelve a medir. Si sigue así, busca atención médica urgente. Si además hay dolor de pecho, falta de aire, debilidad, cambios en la visión o dificultad para hablar, llama a emergencias.</p>
+</section>
+<script>
+const $=id=>document.getElementById(id);
+const key='mi_bitacora_presion_v1';
+let records=[];try{records=JSON.parse(localStorage.getItem(key)||'[]')}catch(e){records=[]}
+const now=new Date(), pad=n=>String(n).padStart(2,'0');
+$('date').value=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+$('time').value=`${pad(now.getHours())}:${pad(now.getMinutes())}`;
+$('month').value=`${now.getFullYear()}-${pad(now.getMonth()+1)}`;
+function persist(){
+ try { localStorage.setItem(key,JSON.stringify(records)); render(); }
+ catch(e) { alert('No se pudo guardar en este navegador. Revisa el espacio disponible o abre la app desde su dirección web en Safari.'); }
+ }
+function render(){
+ const m=$('month').value;const list=records.filter(r=>r.date.startsWith(m)).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+ $('count').textContent=list.length;$('days').textContent=new Set(list.map(r=>r.date)).size;
+ $('avg').textContent=list.length?`${Math.round(list.reduce((s,r)=>s+r.sys,0)/list.length)}/${Math.round(list.reduce((s,r)=>s+r.dia,0)/list.length)}`:'—';
+ $('entries').innerHTML=list.length?list.map(r=>`<div class="entry"><div class="entrytop"><span>${r.date.split('-').reverse().join('/')} · ${r.time}</span><span class="tag">${escapeHtml(r.period)}</span></div><div class="reading">${r.sys}/${r.dia} mmHg${r.pulse?` · ${r.pulse} lpm`:''}</div>${r.notes?`<div class="muted">${escapeHtml(r.notes)}</div>`:''}<div class="actions" style="margin-top:9px"><button class="danger" onclick="removeRecord('${r.id}')">Eliminar</button></div></div>`).join(''):'<div class="empty">Todavía no hay mediciones este mes.</div>';
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+window.removeRecord=id=>{if(confirm('¿Eliminar esta medición?')){records=records.filter(r=>r.id!==id);persist()}};
+$('save').onclick=()=>{
+ const date=$('date').value,time=$('time').value,sys=Number($('sys').value),dia=Number($('dia').value),pulse=$('pulse').value?Number($('pulse').value):null;
+ if(!date||!time||!sys||!dia||sys<50||sys>300||dia<30||dia>200){alert('Revisa la fecha, hora y los valores de presión.');return}
+ records.push({id:String(Date.now())+Math.random().toString(16).slice(2),date,time,period:$('period').value,sys,dia,pulse,notes:$('notes').value.trim()});
+ persist();$('sys').value='';$('dia').value='';$('pulse').value='';$('notes').value='';
+};
+$('month').onchange=render;
+$('prev').onclick=()=>shiftMonth(-1);$('next').onclick=()=>shiftMonth(1);
+function shiftMonth(n){let [y,m]=$('month').value.split('-').map(Number);let d=new Date(y,m-1+n,1);$('month').value=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;render()}
+$('csv').onclick=()=>{const m=$('month').value;const list=records.filter(r=>r.date.startsWith(m)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));const rows=[['Fecha','Hora','Momento','Sistolica','Diastolica','Pulso','Notas'],...list.map(r=>[r.date,r.time,r.period,r.sys,r.dia,r.pulse||'',r.notes])];const csv=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`presion-${m}.csv`;a.click();URL.revokeObjectURL(a.href)};
+$('print').onclick=()=>window.print();
+render();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+ window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</body></html>
